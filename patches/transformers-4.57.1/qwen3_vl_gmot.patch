@@ -1,0 +1,165 @@
+--- a/src/transformers/models/qwen3_vl/modeling_qwen3_vl.py
++++ b/src/transformers/models/qwen3_vl/modeling_qwen3_vl.py
+@@ -37,12 +37,15 @@
+ from ...modeling_rope_utils import ROPE_INIT_FUNCTIONS, dynamic_rope_update
+ from ...modeling_utils import ALL_ATTENTION_FUNCTIONS, PreTrainedModel
+ from ...processing_utils import Unpack
+-from ...utils import TransformersKwargs, auto_docstring, is_torchdynamo_compiling
++from ...utils import TransformersKwargs, auto_docstring, is_torchdynamo_compiling, logging
+ from ...utils.deprecation import deprecate_kwarg
+ from ...utils.generic import check_model_inputs
+ from .configuration_qwen3_vl import Qwen3VLConfig, Qwen3VLTextConfig, Qwen3VLVisionConfig
+ 
+ 
++logger = logging.get_logger(__name__)
++
++
+ class Qwen3VLVisionMLP(nn.Module):
+     def __init__(self, config):
+         super().__init__()
+@@ -75,7 +78,96 @@
+         hidden_states = self.proj(hidden_states.to(dtype=target_dtype)).view(-1, self.embed_dim)
+         return hidden_states
+ 
++# class MotionToken(nn.Module):
++#     """A lightweight motion extractor producing one motion token per sample.
+ 
++#     It computes frame-wise differences, applies a small 3D conv + pooling, and
++#     projects to the vision hidden size. The token can be fused into visual
++#     patch embeddings without changing sequence length.
++#     """
++
++#     def __init__(self, in_channels: int, hidden_size: int):
++#         super().__init__()
++#         # Keep it cheap: 3D conv on frame diffs with spatial stride 2
++#         self.conv = nn.Conv3d(in_channels, hidden_size, kernel_size=(3, 3, 3), stride=(1, 2, 2), padding=1)
++#         self.pool = nn.AdaptiveAvgPool3d((1, 1, 1))
++#         self.proj = nn.Linear(hidden_size, hidden_size)
++
++#     def forward(self, pixel_values: torch.Tensor) -> Optional[torch.Tensor]:
++#         # Expect shape (B, C, T, H, W). If T < 1, invalid.
++#         if pixel_values is None or pixel_values.dim() != 5 or pixel_values.shape[2] < 1:
++#             return None
++
++#         # Use float for stability, then project back to model dtype later.
++#         x = pixel_values.float()
++#         if x.shape[2] >= 2:
++#             diff = x[:, :, 1:] - x[:, :, :-1]  # (B, C, T-1, H, W)
++#         else:
++#             # Fallback for single-frame inputs: reuse the frame so gradients can flow
++#             diff = x[:, :, :1]
++#         feat = self.conv(diff)
++#         feat = self.pool(feat).flatten(1)  # (B, hidden_size)
++#         return self.proj(feat)
++
++class SpatialScorer(nn.Module):
++    def __init__(self, hidden_size: int, temperature: float = 1.0, dropout_p: float = 0.0):
++        super().__init__()
++        self.score = nn.Linear(hidden_size, 1)
++        self.temperature = temperature
++        self.dropout = nn.Dropout(dropout_p)
++
++    def forward(self, x: torch.Tensor) -> torch.Tensor:
++        # x: t x hw x hidden
++        # return: t x hidden
++        s = self.score(x).squeeze(-1) / self.temperature       # t x hw
++        a = torch.softmax(s, dim=-1)                           # t x hw
++        a = self.dropout(a)
++        return torch.einsum("th,thd->td", a, x)                # t x hidden
++        
++class MotionToken(nn.Module):
++    def __init__(self, hidden_size: int):
++        super().__init__()
++        self.scorer = SpatialScorer(hidden_size, temperature=1.0, dropout_p=0.0)
++        self.norm = nn.LayerNorm(hidden_size * 2)
++        self.proj = nn.Linear(hidden_size * 2, hidden_size)
++
++    def forward(self, patch_tokens: torch.Tensor, grid_thw: torch.Tensor):
++        if patch_tokens is None or patch_tokens.dim() != 2:
++            return None
++        if grid_thw is None or grid_thw.dim() != 2:
++            return None
++
++        hidden = patch_tokens.shape[1]
++        lens = (grid_thw[:,0] * grid_thw[:,1] * grid_thw[:,2]).long()
++        if int(lens.sum()) != patch_tokens.shape[0]:
++            raise RuntimeError("lens mismatch")
++
++        chunks = torch.split(patch_tokens, lens.tolist(), dim=0)
++
++        feats = []
++        for x, (t,h,w) in zip(chunks, grid_thw.tolist()):
++            t,h,w = int(t), int(h), int(w)
++            hw = h*w
++            if t < 2 or x.numel() == 0:
++                feats.append(torch.zeros(hidden*2, device=patch_tokens.device, dtype=patch_tokens.dtype))
++                continue
++
++            x = x[:t*hw].view(t, hw, hidden)
++
++            frame = self.scorer(x)                 # t x hidden
++            # frame = x.mean(dim=1)   #ablation:scorer
++            diff = frame[1:] - frame[:-1]          # (t-1) x hidden
++            # diff = frame # ablation:diff
++
++            signed = diff.mean(dim=0)
++            mag = diff.abs().mean(dim=0)
++            feats.append(torch.cat([signed, mag], dim=0))
++
++        feats = torch.stack(feats, dim=0)          # B x (2hidden)
++        feats = self.norm(feats)
++        return self.proj(feats)                    # B x hidden
++
++
+ class Qwen3VLVisionRotaryEmbedding(nn.Module):
+     inv_freq: torch.Tensor  # fix linting for `register_buffer`
+ 
+@@ -570,7 +662,18 @@
+         self.spatial_merge_size = config.spatial_merge_size
+         self.patch_size = config.patch_size
+         self.spatial_merge_unit = self.spatial_merge_size * self.spatial_merge_size
++        self.enable_motion_token = getattr(config, "enable_motion_token", True)
+ 
++        # Motion token extractor (between image head and projection)
++        if self.enable_motion_token:
++            self.motion_token = MotionToken(config.hidden_size)
++            # Learnable gate to avoid disrupting pretrained visual space; start neutral to allow gradients
++            self.motion_gate = nn.Parameter(torch.tensor(0.0))
++            self._motion_log_once = False
++            print("Qwen3VLVisionModel: enable motion token with motion gate")
++        else:
++            print("Qwen3VLVisionModel: disable motion token")
++
+         self.patch_embed = Qwen3VLVisionPatchEmbed(
+             config=config,
+         )
+@@ -711,8 +814,29 @@
+         Returns:
+             `torch.Tensor`: hidden_states.
+         """
++        # Save raw inputs for motion extraction before patch embedding
+         hidden_states = self.patch_embed(hidden_states)
++        if self.enable_motion_token:
++        # Inject motion token information (one token per sample) by adding it to each sample's patches
++            motion_token = self.motion_token(hidden_states.detach(), grid_thw)  # detach 省显存，motion 仍可训练
+ 
++            if motion_token is not None:
++                gate = torch.sigmoid(self.motion_gate).to(dtype=hidden_states.dtype, device=hidden_states.device)
++
++                lens = (grid_thw[:, 0] * grid_thw[:, 1] * grid_thw[:, 2]).to(torch.long).to(hidden_states.device)
++                motion_expanded = torch.repeat_interleave(motion_token.to(hidden_states.dtype), lens, dim=0)
++
++                # 对齐检查
++                if motion_expanded.shape[0] != hidden_states.shape[0]:
++                    raise RuntimeError(f"motion_expanded {motion_expanded.shape} vs hidden_states {hidden_states.shape}")
++
++                hidden_states = hidden_states + gate * motion_expanded #gate = 1 ablation
++                if not self._motion_log_once:
++                    print(f"[MotionToken] enabled: gate={gate.item():.4f}, batch={motion_token.shape[0]}, hidden={motion_token.shape[1]}")
++                    self._motion_log_once = True
++            
++        else:
++            print("[MotionToken] disabled")
+         pos_embeds = self.fast_pos_embed_interpolate(grid_thw)
+         hidden_states = hidden_states + pos_embeds
+ 

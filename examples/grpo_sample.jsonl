@@ -1,0 +1,1 @@
+{"messages":[{"role":"system","content":"You are an expert in micro-gesture recognition."},{"role":"user","content":"<video>Identify the micro-gesture using observable motion evidence."}],"videos":["/path/to/video.mp4"],"solution":"<answer>Shake double shoulders</answer>"}

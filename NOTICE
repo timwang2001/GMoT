@@ -1,0 +1,11 @@
+GMoT code release
+Copyright 2026 GMoT authors
+
+This product includes compatibility patches derived from Hugging Face
+Transformers, licensed under the Apache License, Version 2.0.
+
+This product integrates with ModelScope ms-swift. ms-swift is not redistributed
+in this repository and retains its upstream copyright and license notices.
+
+Model checkpoints are not covered by this code license. Users must follow the
+license and acceptable-use terms in the corresponding Qwen model card.
