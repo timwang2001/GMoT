@@ -1,6 +1,6 @@
-# GMoT code
+# Gated Motion-Aware Tokenization for Fine-Grained Micro-Gesture Video Reasoning with Multimodal LLMs
 
-This directory contains the implementation of **GMoT: Gated Motion-Aware Tokenization for Fine-Grained Micro-Gesture Video Reasoning with Multimodal LLMs**.
+This directory contains the implementation of ACM MM 2026' **GMoT: Gated Motion-Aware Tokenization for Fine-Grained Micro-Gesture Video Reasoning with Multimodal LLMs**.
 
 GMoT spatially pools the patch tokens within each frame, summarizes signed and absolute adjacent-frame differences, and injects the resulting motion token through a learnable scalar gate. The visual sequence length is unchanged.
 
