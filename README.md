@@ -130,6 +130,18 @@ for patch_file in code/patches/transformers-4.57.1/*.patch; do
 done
 ```
 
-## License and upstream notice
+## Citation
 
-The code in this directory is released under Apache License 2.0; see `LICENSE-APACHE-2.0`. The compatibility patches modify files from Hugging Face Transformers, which is also Apache-2.0 licensed. ms-swift and the selected Qwen checkpoints retain their own upstream notices and model-card terms.
+If you find our work useful, please cite us
+
+```
+@misc{wang2026gmotgatedmotionawaretokenization,
+      title={GMoT: Gated Motion-Aware Tokenization for Fine-Grained Micro-Gesture Video Reasoning with Multimodal LLMs}, 
+      author={Taorui Wang and Wei Xia and Hui Ma and Zijia Song and Jiayu Zhang and Zeheng Wang and Yong Xu and Zitong Yu},
+      year={2026},
+      eprint={2607.16322},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV},
+      url={https://arxiv.org/abs/2607.16322}, 
+}
+```
