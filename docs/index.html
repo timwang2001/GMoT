@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102322">
+  <title>GMoT | Gated Motion-Aware Tokenization</title>
+  <meta name="description" content="GMoT extracts motion cues from neighboring video frames to support fine-grained micro-gesture recognition and reasoning. ACM Multimedia 2026.">
+  <link rel="canonical" href="https://timwang2001.github.io/GMoT/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="GMoT | Gated Motion-Aware Tokenization">
+  <meta property="og:description" content="An ACM Multimedia 2026 project on fine-grained micro-gesture video reasoning with multimodal LLMs.">
+  <meta property="og:url" content="https://timwang2001.github.io/GMoT/">
+  <meta property="og:image" content="https://timwang2001.github.io/GMoT/assets/micro-gesture.webp">
+  <meta property="og:image:alt" content="Three illustrative frames of a person briefly touching the side of her neck.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icon.png" type="image/png">
+  <link rel="stylesheet" href="style.css">
+  <script src="citation.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="hero-shell" id="top">
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a class="brand" href="#top" aria-label="GMoT home">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          GMoT
+        </a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="#method">Method</a>
+          <a href="#results">Results</a>
+          <a href="#code">Code</a>
+          <a href="#citation">Citation</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero wrap" aria-labelledby="paper-title">
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <a class="venue" href="https://doi.org/10.1145/3767308.3835254">ACM Multimedia 2026</a>
+            <h1 id="paper-title">
+              <span class="wordmark">GMoT<span class="sr-only">. </span></span>
+              <span class="paper-title">Gated Motion-Aware Tokenization</span>
+              <span class="paper-subtitle">for Fine-Grained Micro-Gesture Video Reasoning with Multimodal LLMs</span>
+            </h1>
+            <p class="hero-description">GMoT extracts subtle motion from neighboring frames and fuses it into the pretrained visual stream at the original token count.</p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="https://arxiv.org/pdf/2607.16322">Read the paper</a>
+              <a class="button button-secondary" href="https://github.com/timwang2001/GMoT">View on GitHub</a>
+            </div>
+          </div>
+
+          <figure class="filmstrip">
+            <figcaption class="filmstrip-caption">
+              <span>Micro-gesture sequence</span>
+              <span class="filmstrip-kind">AI illustration</span>
+            </figcaption>
+            <div class="filmstrip-frames" role="img" aria-label="Three consecutive views of the same person briefly moving her fingertips along the side of her neck.">
+              <img src="assets/micro-gesture.webp" alt="" fetchpriority="high">
+              <img src="assets/micro-gesture.webp" alt="">
+              <img src="assets/micro-gesture.webp" alt="">
+            </div>
+            <div class="frame-labels" aria-hidden="true">
+              <span>Frame t−1</span><span>Frame t</span><span>Frame t+1</span>
+            </div>
+          </figure>
+        </div>
+
+        <div class="credits">
+          <ul class="authors" aria-label="Authors">
+            <li>Taorui Wang<sup>1,2</sup></li>
+            <li>Wei Xia<sup>2</sup></li>
+            <li>Hui Ma<sup>2</sup></li>
+            <li>Zijia Song<sup>2</sup></li>
+            <li>Jiayu Zhang<sup>2</sup></li>
+            <li>Zeheng Wang<sup>2</sup></li>
+            <li>Yong Xu<sup>1</sup></li>
+            <li>Zitong Yu<sup>2,3</sup></li>
+          </ul>
+          <ul class="affiliations" aria-label="Affiliations">
+            <li><sup>1</sup> Harbin Institute of Technology, Shenzhen</li>
+            <li><sup>2</sup> Great Bay University</li>
+            <li><sup>3</sup> Dongguan Key Laboratory for Intelligence and Information Technology</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="section method-section" id="method" aria-labelledby="method-title">
+        <div class="wrap">
+          <div class="section-intro">
+            <div>
+              <p class="kicker">Method</p>
+              <h2 id="method-title">From frame patches to motion cues</h2>
+            </div>
+            <p>A brief touch or shift can occupy only a small part of a video frame. GMoT turns those local changes into a compact motion representation for the language model.</p>
+          </div>
+
+          <div class="method-stages">
+            <article>
+              <div class="stage-symbol" aria-hidden="true">⊞</div>
+              <h3>Spatial pooling</h3>
+              <p>A learned scorer weights visual patches to summarize the relevant regions in each frame.</p>
+            </article>
+            <article>
+              <div class="stage-symbol" aria-hidden="true">Δ</div>
+              <h3>Temporal differencing</h3>
+              <p>Signed and absolute differences between neighboring frame features capture motion direction and magnitude.</p>
+            </article>
+            <article>
+              <div class="stage-symbol" aria-hidden="true">σ</div>
+              <h3>Gated fusion</h3>
+              <p>A learned scalar gate adds one motion token per clip to its existing visual features.</p>
+            </article>
+          </div>
+
+          <figure class="architecture">
+            <a class="architecture-image" href="https://arxiv.org/html/2607.16322v1#S3.F2" aria-label="View the GMoT architecture in the paper">
+              <img src="assets/gmot-architecture.webp" width="1395" height="667" loading="lazy" alt="GMoT architecture showing spatial patch weighting, adjacent-frame differences, and a gated residual that adds the motion token to the visual stream.">
+            </a>
+            <figcaption>GMoT architecture from <a href="https://arxiv.org/html/2607.16322v1#S3.F2">Wang et al. (2026)</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="section results-section" id="results" aria-labelledby="results-title">
+        <div class="wrap results-grid">
+          <div>
+            <p class="kicker">Results</p>
+            <h2 id="results-title">Recognition on iMiGUE and SMG</h2>
+            <p class="section-description">The paper evaluates the full GMoT training recipe on both in-domain benchmarks. It also measures how often a rationale for a correctly classified clip names the relevant body region.</p>
+            <a class="text-link" href="https://arxiv.org/html/2607.16322v1#S4">Read the evaluation</a>
+          </div>
+          <div class="results-panel">
+            <table>
+              <caption>In-domain top-1 accuracy</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Dataset</th>
+                  <th scope="col">Qwen3-VL-8B</th>
+                  <th scope="col">With GMoT</th>
+                  <th scope="col">Gain</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">iMiGUE</th>
+                  <td>60.52%</td>
+                  <td class="result-score">67.32%</td>
+                  <td><span class="gain">+6.80 pp</span></td>
+                </tr>
+                <tr>
+                  <th scope="row">SMG</th>
+                  <td>70.00%</td>
+                  <td class="result-score">73.11%</td>
+                  <td><span class="gain">+3.11 pp</span></td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="result-note">pp = percentage points · <a href="https://arxiv.org/html/2607.16322v1#S4.T1">Source data</a></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section code-section" id="code" aria-labelledby="code-title">
+        <div class="wrap">
+          <div class="section-intro">
+            <div>
+              <p class="kicker">Code</p>
+              <h2 id="code-title">Use the open-source release</h2>
+            </div>
+            <p>The <a href="https://github.com/timwang2001/GMoT/blob/main/LICENSE-APACHE-2.0">Apache-2.0 release</a> includes the motion tokenization module, Qwen-VL integrations, example data records, and training scripts.</p>
+          </div>
+
+          <div class="release-grid">
+            <article class="release-card">
+              <h3>Patch-free integration</h3>
+              <p>Attach GMoT to stock Qwen3-VL and Qwen2.5-VL models through ms-swift.</p>
+              <a class="text-link" href="https://github.com/timwang2001/GMoT/blob/main/plugins/register_ms_swift.py">View the ms-swift registration</a>
+            </article>
+            <article class="release-card">
+              <h3>Paper reproduction</h3>
+              <p>Use the Transformers 4.57.1 patches for the paper environment and compatibility with its merged checkpoints.</p>
+              <a class="text-link" href="https://github.com/timwang2001/GMoT/tree/main/patches/transformers-4.57.1">View the compatibility patches</a>
+            </article>
+          </div>
+
+          <div class="training">
+            <h3>Four-stage training</h3>
+            <ol class="training-links" start="0">
+              <li><a href="https://github.com/timwang2001/GMoT/blob/main/scripts/00_motion_warmup.sh">Motion warm-up</a></li>
+              <li><a href="https://github.com/timwang2001/GMoT/blob/main/scripts/01_label_sft.sh">Label SFT</a></li>
+              <li><a href="https://github.com/timwang2001/GMoT/blob/main/scripts/02_cot_sft.sh">Rationale SFT</a></li>
+              <li><a href="https://github.com/timwang2001/GMoT/blob/main/scripts/03_policy_refinement.sh">Policy refinement</a></li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section class="section citation-section" id="citation" aria-labelledby="citation-title">
+        <div class="wrap citation-grid">
+          <div>
+            <p class="kicker">Citation</p>
+            <h2 id="citation-title">Cite GMoT</h2>
+            <p class="section-description">Proceedings of the 34th ACM International Conference on Multimedia, 10596–10605.</p>
+            <a class="text-link" href="https://doi.org/10.1145/3767308.3835254">ACM Digital Library</a>
+          </div>
+
+          <div class="citation-panel">
+            <div class="citation-heading">
+              <span>BibTeX</span>
+              <button id="copy-citation" class="copy-button" type="button" hidden>Copy BibTeX</button>
+            </div>
+            <pre id="bibtex"><code>@inproceedings{wang2026gmot,
+  title     = {{GMoT}: Gated Motion-Aware Tokenization for Fine-Grained Micro-Gesture Video Reasoning with Multimodal {LLMs}},
+  author    = {Wang, Taorui and Xia, Wei and Ma, Hui and Song, Zijia and Zhang, Jiayu and Wang, Zeheng and Xu, Yong and Yu, Zitong},
+  booktitle = {Proceedings of the 34th ACM International Conference on Multimedia},
+  year      = {2026},
+  pages     = {10596--10605},
+  doi       = {10.1145/3767308.3835254}
+}</code></pre>
+            <p id="copy-status" class="copy-status" role="status"></p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-inner">
+        <a class="brand" href="#top" aria-label="GMoT, back to top">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          GMoT
+        </a>
+        <a href="https://arxiv.org/abs/2607.16322">arXiv</a>
+        <a href="https://github.com/timwang2001/GMoT">GitHub</a>
+        <a class="back-to-top" href="#top">Back to top</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
